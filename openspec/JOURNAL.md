@@ -1,5 +1,87 @@
 # Journal
 
+## 2026-08-24 (analysis) — direction is unenforced, and the test that would explain it is degenerate
+
+**Did**: one live write, two findings filed (**#349**, **#350**), an addendum to
+**#299**, and three of my own conclusions retracted inside the same session.
+
+**The write.** VOL-02 (`a6e8d66a…`) normalised from `positionSizePresets
+{10,20,30}` to `{1,2,3}`, agent r3 → r4, no `INTERNAL_ERROR`. Verified through
+`get_agent_coin_qualification`, not through the write's own response:
+`candidateLevels {ok: true}` on both directions, only `AGGREGATE_BELOW_MIN`
+failing. That verification mattered — the update returned a `feasibilityAdvisory`
+block the plain read does not, whose `smallestOrderUsd` read **56.25 against a
+45 cap** and gates nothing. I nearly reported a bricked agent.
+
+**I claimed VOL-02 was sized 10x the fleet. It was not.** The presets are
+compressed by the mechanism #299 already documents: the cap is the sizing base
+and `minAllocationUsd` floors the result, so a 10x preset difference produced
+~1.3x realized notional — seven fills at **$22.50–$22.59**, nine cents of
+variance, against SQZ-03's $10.76–$22.50. I also called it the fleet's fastest
+burn; TRAJ-01 is, at −0.289/trade against VOL-02's −0.162. Both corrections are
+in the #299 addendum.
+
+**The finding worth keeping.** Three strategies carry `- LONG ONLY: do not open
+short positions.` in `marketReadText`. It binds nothing. ZSCORE-02 took **19 of
+50 short**, VOL-02 **6 of 7 short**, and SQZ-01 — a *Short Fade* strategy — took
+**19 of 27 long**. Three of three agents with a declared direction deviate from
+it. The only direction primitive on the platform is `conditions[].verdict`
+(`UP|DOWN|NEITHER`) with `required: true`, and **every Fleet strategy ships
+`conditions: []`**, so qualification reads `requiredConditions: NOT_ENFORCED`.
+Gate and direction are decoupled — ZSCORE-02 allocates only bullish signals and
+the model still shorted on 38% of trades.
+
+**Splitting ZSCORE-02 by its own a-priori clause broke a standing conclusion.**
+LONG n=31, +0.2849/trade, **t=+2.38**. SHORT n=19, −0.2007/trade, **t=−3.01**.
+Pooled: t=+1.18, insignificant. Both halves are individually significant with
+opposite signs and cancel. Every earlier "no agent is distinguishable from zero"
+reading on this account was averaging across a boundary the system declared.
+Statistical power here is not only about n; it is about not pooling across a
+pre-specified partition.
+
+**Then SQZ-01 killed the fix I had just proposed.** It is designed to short, went
+70% long against its own design, and that is where its money came from —
+off-design longs +2.06, per-design shorts −1.42 at t=−3.30. Enforcing the declared
+clause would have helped two agents and hurt the third. Fleet-wide LONG made
++12.05 over 51 trades and SHORT lost −8.28 over 33, **including on the
+short-by-design agent**. The common factor is direction-and-regime, not
+compliance. Two confirming cases could not discriminate; the one contradiction
+did.
+
+**The regime test is uninformative and I am recording that rather than the
+number it produced.** Joined 81 trades across 8 coins to the platform 4h regime.
+Headline: WITH t=+2.19, AGAINST t=−4.51. Worthless — the 2x2 is degenerate:
+`LONG in bull` n=40, `SHORT in bull` n=27, **both bear cells n=0**. The fleet took
+no trade of any direction during any bear bar, so "agrees with regime" is a
+perfect alias for "is a long". #297 predicted exactly this cell-thinning on the
+record side; it came true on the trade side. Faster timeframes do not rescue it —
+HYPE at 1h has 3 bear bars in 110, all before the first trade. The obstacle is
+not resolution; the market never went bear while the fleet was active.
+
+**So no regime gate was built and no compile was run.** Fitting "do not short
+while the regime is bull" to a window that was bull throughout is the pctB
+mistake in new clothes: post-hoc rule, mechanistic
+story, refuted out of sample. The join re-runs itself for free once a bear regime
+overlaps live trading — `get_regime_history` reaches back 500 bars.
+
+**Also corrected against this repo rather than shipped:** I drafted the regime
+item claiming nothing in Grid-Commander reads regime. False — `/recorder/regime`,
+`read-regime-context.query.ts`, `domain/recording/regime.ts`, 151 references.
+Rewrote it as the agent-side delta on #297: `regime_alignment` /
+`regime_divergence` at allocation 0 and `includeRegimeContext` off across the
+whole fleet, so the model choosing direction never sees regime.
+
+**Left undone, deliberately.** No direction enforcement (blocked on observations
+that do not exist yet). No slot reallocation — that is the next action and the
+one lever not blocked on data: 12 of 24 agents have never traded while 20/20
+radar slots sit with 11, allocated in proportion to data already held rather than
+data still needed.
+
+**State at close**: 3 open positions (ZSCORE-02 DOGE long, SQZ-03 SHIB long,
+VOL-01 LDO short), +$0.42 unrealized, ROE +4.0%, nothing at risk. VOL-01 is short
+and winning, which is a fair reminder that "shorts lost" describes one week, not
+a law.
+
 ## 2026-08-17 (archive) — the approval can be answered, and #101 is closed
 
 **Did**: cleared the last gate violation, took the gate to **PASS**, archived
