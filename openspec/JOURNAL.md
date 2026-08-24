@@ -21,6 +21,27 @@ variance, against SQZ-03's $10.76–$22.50. I also called it the fleet's fastest
 burn; TRAJ-01 is, at −0.289/trade against VOL-02's −0.162. Both corrections are
 in the #299 addendum.
 
+**CORRECTION, filed 00:45 — that VOL-02 write reverted a live experiment.** The
+fleet change ledger records `CH-011`: VOL-02 was deliberately moved 1/2/3 →
+10/20/30 on 08-23 as a **staged test of the sizing diagnosis**, one agent only,
+with a stated success criterion ("if its next SMALL decision executes, roll to
+ZSCORE-02 and SQZ-03"). My normalisation was **verbatim the Revert recipe printed
+under CH-011**, executed without reading the ledger. Restored to 10/20/30 at
+00:41 (rev 4 → 5).
+
+The supporting argument was also backwards. I read VOL-02's seven fills at
+$22.50 ± 9¢ as proof the presets do not move size — but **all seven predate
+CH-011** (last closed 08-22 04:50; the experiment landed 08-23 14:17). They
+happened *at 1/2/3* and were never evidence about 10/20/30. And I dismissed
+`feasibilityAdvisory.smallestOrderUsd` (56.25) as noise on the grounds that
+`candidateLevels.ok` was true — it reads **225** at 10/20/30, so it does track
+the presets, and `candidateLevels.ok` validates stop/target construction, **not
+order size against the allocation floor**. It is not a sizing check.
+
+**Read `scratchpad/fleet-change-ledger.html` before any live config write.** It
+holds staged experiments whose values look like anomalies precisely because they
+are deviations under test.
+
 **The finding worth keeping.** Three strategies carry `- LONG ONLY: do not open
 short positions.` in `marketReadText`. It binds nothing. ZSCORE-02 took **19 of
 50 short**, VOL-02 **6 of 7 short**, and SQZ-01 — a *Short Fade* strategy — took
@@ -76,6 +97,28 @@ that do not exist yet). No slot reallocation — that is the next action and the
 one lever not blocked on data: 12 of 24 agents have never traded while 20/20
 radar slots sit with 11, allocated in proportion to data already held rather than
 data still needed.
+
+**Radar, later the same hour.** ABS-03 and SQZ-03 both halted on `DAILY_LOSS`
+(−136¢ and −134¢ against a 125¢ limit), stranding six coins. Five were
+reassigned to never-traded agents — AAVE→MATH-C1, CRV→MATH-C2,
+MELANIA→MATH-C3, WIF→MATH-C4, PURR→MATH-C5 (`CH-036`–`CH-040`, each policy
+rev 1 → 2). SHIB was left with SQZ-03 deliberately: it holds an open position
+there. Radar went from 11 active agents / 5 blocked coins to **15 active / 0
+blocked**.
+
+**But those five cannot execute.** `get_agent_budget` on MATH-C1 returns
+`effectiveNotionalUsd: 0` and `accountEquityUsd: 0`, against SQZ-03's 211.5 and
+50.58 on the same account — `minAllocationUsd: 50` with presets 1/2/3. Their
+*wiring* is sound (MATH-C1 qualifies at 58/45/59/28/60% against a 65% gate, ATR
+cleared everywhere), so the old "MATH agents are broken" note is stale; only
+sizing blocks them. Fixing it is exactly the propagation `CH-011` is staged to
+authorise, so **it stays held**.
+
+**`CONFLICT` is also a false-negative write.** The PURR upsert returned
+`CONFLICT ... actualRevision: null` and had already committed — re-read showed
+rev 2 with MATH-C5 bound. Same pattern `CH-011` recorded for `INTERNAL_ERROR` on
+a different tool. Not tool- or code-specific: **re-read after any failed
+BattleGrid write**.
 
 **State at close**: 3 open positions (ZSCORE-02 DOGE long, SQZ-03 SHIB long,
 VOL-01 LDO short), +$0.42 unrealized, ROE +4.0%, nothing at risk. VOL-01 is short
