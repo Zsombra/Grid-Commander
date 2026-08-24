@@ -363,3 +363,28 @@ The same page carried a reason code whose detail shape had not been seen:
 9 occurrences, latest 2026-08-16T14:09:11Z. A platform-side model fault with a
 retry count. Noted for [[battlegrid-is-returning-internal-errors]], not concluded
 here.
+
+## Addendum 2026-08-24 — the presets barely move, and the delta is measurable
+
+Reopening nothing; recording a measurement this item's mechanism predicts.
+Because the cap is the **sizing base** and the exchange minimum floors the
+result, `positionSizePresets` are compressed into near-equality: a **10x**
+difference in the preset produced roughly **1.3x** difference in realized
+notional.
+
+VOL-02 ran `{smallPct: 10, mediumPct: 20, largePct: 30}` against the rest of the
+Fleet's `{1, 2, 3}`. Its seven fills came in at **$22.50-$22.59 notional** —
+nine cents of variance across seven trades — which is `10% x $45 base x 5x
+leverage`, i.e. pinned to the cap every time. SQZ-03 at `{1,2,3}` ranges
+**$10.76-$22.50, mean $16.83**, floored by `minAllocationUsd: 10`.
+
+So the preset is not a position-size control in any range an operator would
+recognise; it is squeezed between a floor and a ceiling only ~2.25x apart. Read
+realized size from `entryFillQuantity x entryFillPrice`, never from the preset.
+
+Normalised VOL-02 to `{1,2,3}` on 2026-08-24 (agent r3 -> r4) for fleet
+comparability. `update_intelligence_agent` returns a `feasibilityAdvisory` block
+that `get_intelligence_agent` does not, carrying `smallestOrderUsd` — which read
+**56.25 against a 45 cap** and gated nothing. The real sizing gate is
+`candidateLevels.ok` in `get_agent_coin_qualification` (`ok: true` both
+directions post-change; only `AGGREGATE_BELOW_MIN` failing).

@@ -120,3 +120,43 @@ own auto-execution.
 `openUnrealizedPnlUsd: 0` against a live `-0.0042` is the sharper of the two: the
 position is four minutes old, `pricingStatus: LIVE`, and the same call prices its
 margin correctly.
+
+## Third sighting 2026-08-24 — and it sharpens the claim rather than repeating it
+
+The two-agent bar was already met, so a third zero would add nothing. This
+reading is worth recording because **the field is not uniformly broken — it
+discriminates between agents on one account, and flatness does not explain the
+split.**
+
+Four agents, same account, same minute, `get_agent_budget`:
+
+| agent | openPositionCount | `accountEquityUsd` |
+|---|---|---|
+| SQZ-03 `de78e1f4-…` | 1 (SHIB) | **50.58** |
+| ABS-03 `ca6c2a3a-…` | 0 (flat) | **50.58** |
+| MATH-C1 `3b249896-…` | 0 (flat) | **0** |
+| MATH-C1 `effectiveNotionalUsd` | — | **0** |
+
+Two things follow:
+
+1. **The original defect did not reproduce.** This item's falsifying condition is
+   a reading with `openPositionCount > 0`. SQZ-03 held an open position and
+   reported **50.58 correctly**. On the 2026-08-16 evidence above, Undertow and
+   Vanguard both read `0` under exactly that condition. Something changed
+   upstream between v19.2.0 and now; the equity half may be fixed. **Re-take the
+   measurement on a position-holding agent before acting on this item.**
+2. **The negative control does not cover MATH-C1.** The Notes say a flat agent
+   would report `0` correctly — but ABS-03 is *also* flat and reports 50.58. Two
+   flat agents on one account disagree, so flatness is not the explanation for
+   MATH-C1's zero.
+
+MATH-C1 also reads `effectiveNotionalUsd: 0` with `minAllocationUsd: 50`,
+`maxConcurrentExposureUsd: 100` and presets `1·2·3`. So its zero may be a
+truthful report of an agent that genuinely cannot size an order, rather than the
+unwired-field defect this item is about — in which case it belongs to the sizing
+question staged as `CH-011` in the fleet change ledger, not here.
+
+**Not concluded either way, deliberately.** Distinguishing "the field is unwired"
+from "this agent really has no capacity" needs a reading from a MATH agent that
+is funded and sized, which does not exist yet. Recorded so the next reader does
+not take MATH-C1's zero as a third confirmation of the original bug — it is not.
