@@ -1,6 +1,6 @@
 ---
 id: a-halted-agent-stays-halted-and-nothing-says-so
-title: A DAILY_LOSS halt does not self-clear, needs a manual resume, and no surface reports it — two agents sat dead for three hours holding six radar coins
+title: A DAILY_LOSS halt takes a radar agent offline for the rest of the UTC day and no surface reports it — two agents sat dead for three hours holding six radar coins
 type: feature
 status: open
 priority: p2
@@ -20,10 +20,13 @@ tags: [battlegrid, halt, money-limits, silent-failure, radar, agent-understandin
 `maxDailyLossUsd` is a per-UTC-day stop. When it trips the agent is **halted**,
 and three things follow that together produce silent, open-ended dead capacity:
 
-1. **The halt does not lift when the breach expires.** It persists until an
-   explicit `resume_intelligence_agent` call.
+1. ~~**The halt does not lift when the breach expires.**~~ **CORRECTED
+   2026-08-24 — it does.** See the correction section below. The halt lifts by
+   itself on the UTC day roll, so the outage is bounded by the remainder of that
+   day rather than being open-ended.
 2. **Resume is breach-gated**, so it is refused for as long as the day's loss is
-   still over the limit — the operator gets a `CONFLICT`, not a queue.
+   still over the limit — the operator gets a `CONFLICT`, not a queue. This half
+   is confirmed and unchanged.
 3. **Nothing surfaces the halt.** It is visible only inside
    `list_radar_deployments` (`blockedAgents[]`, `blockedReason: AGENT_HALTED`) or
    a per-agent `get_agent_budget` (`haltReason`). No roster, agent card, or
@@ -77,6 +80,40 @@ The refusal was correct: the reading was taken at **23:11 UTC**, 49 minutes
 before the per-UTC-day counter rolls. Worth recording because it was initially
 misread as a stuck gate — the harness clock was a calendar day ahead of UTC while
 the stop meters on UTC.
+
+## CORRECTION 2026-08-24 — the halt self-clears on the UTC day roll
+
+Measured the day after filing. **No `resume_intelligence_agent` call has ever
+been made on this account**, and both agents came back by themselves:
+
+```
+ABS-03  ca6c2a3a-…  halted 2026-08-23T21:10:34Z
+                    read 2026-08-24T12:47Z → haltedAt: null, haltReason: null
+SQZ-03  de78e1f4-…  halted 2026-08-23T21:29:18Z
+                    read 2026-08-24T12:47Z → haltedAt: null, 2 trades today
+```
+
+Three independent confirmations: SQZ-03 halted on **08-22** *and* **08-23** and
+traded through both; VOL-02 halted **08-20** and traded **08-21**; ABS-03 halted
+**08-23** and is scanning today. Every activity feed carries
+`AGENT_HALTED_DAILY_LOSS` events and **no resume event of any kind**.
+
+VOL-02 is the live control: it halted at **08-24T08:18Z** and still reads
+`haltReason: DAILY_LOSS` with `gauges.dailyLoss.breached: true` — because *today*
+is still breached. The stop meters the current UTC day; when the day turns the
+breach evaporates and the halt goes with it.
+
+**What this changes.** The severity drops — dead capacity is capped at the
+remainder of one UTC day, not indefinite. The **reporting** gap is untouched and
+is now the whole of this item: an operator still has no way to see that an agent
+is down, why, or that it will return at 00:00 UTC. The three-hour outage that
+prompted this filing is still three hours nobody could see.
+
+**What does not self-clear:** the cumulative stop,
+`maxCumulativeDrawdownUsd`. That one needs `reset_agent_drawdown_baseline` and
+is a genuinely open-ended halt. VOL-02 currently sits at **4.99 of 5.00** — one
+cent — so it is the next agent to demonstrate this, and it will not come back on
+its own when it does.
 
 ## Notes
 

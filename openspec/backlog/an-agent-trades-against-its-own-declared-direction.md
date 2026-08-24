@@ -1,6 +1,6 @@
 ---
 id: an-agent-trades-against-its-own-declared-direction
-title: An agent trades against its own declared direction on 33 of 84 trades, and nothing on any surface says so
+title: A strategy's prose and its own scorecard can contradict each other, and nothing compares them
 type: risk
 status: open
 priority: p1
@@ -10,100 +10,116 @@ change: ""
 capability: agent-understanding
 github: "349"
 blocked_by: []
-tags: [battlegrid, direction, marketReadText, conditions, verdict, silent-failure, agent-understanding]
+tags: [battlegrid, direction, marketReadText, allocation, scorecard, silent-failure, agent-understanding]
 ---
 
-# An agent trades against its own declared direction, and nothing says so
+# A strategy's prose and its own scorecard can contradict each other
 
-## What
+## CORRECTION 2026-08-24 — the original premise was wrong
 
-Three Fleet strategies carry this literal line in `marketReadText` (mirrored to
-the agent's `overlayText`):
+This item was filed the same day claiming *"three of three agents deviate from
+their declared direction, unpoliced"*. **That is false, and the item has been
+rescoped to what actually holds.**
 
-```
-- LONG ONLY: do not open short positions.
-```
+The agents were not ignoring their instructions. They were obeying their
+**allocations**, which funded the direction they took. The original reading
+compared each strategy's **current** `signalRules` against fills from days
+earlier — but allocations are versioned, and `get_strategy` returns only the
+current revision.
 
-**It binds nothing.** It is prose handed to the model, and the model ignores it:
+| agent | text said | scorecard funded | shorts | last short | allocation fixed |
+|---|---|---|---|---|---|
+| VOL-02 | LONG ONLY *(text added 08-23 13:01)* | both sides | 6 of 8 | 08-22 03:46 | CH-005, 08-23 13:01 |
+| ZSCORE-02 | LONG ONLY *(text added 08-23 12:48)* | both sides | 19 of 50 | **08-23 12:05** | CH-002, 08-23 12:48 |
+| SQZ-01 | DOWN READ only | **both sides, still today** | 19 long / 8 short | — | never |
 
-| agent | clause | shorts taken |
-|---|---|---|
-| ZSCORE-02 | LONG ONLY | **19 of 50 (38%)** |
-| VOL-02 | LONG ONLY | **6 of 7 (86%)** |
-| SQZ-01 | "Positive Funding **Short** Fade" | took LONG **19 of 27 (70%)** |
+- **VOL-02** funded `bollinger_upper_touch` **1**, `bollinger_cci_overbought`
+  **1** and `volume_obv_bear_divergence` **1** until CH-005 zeroed all three.
+  Its losing 08-22 short scored **76%** against a 70% gate off
+  `bollinger_upper_touch` (1.000) and `bollinger_cci_overbought` (0.519) — both
+  at allocation **1**. `conditionEvaluation.strategyRevision` on that log reads
+  **4**; today's compliant long reads **5**. CH-005's own revert recipe says
+  *"marketReadText: restore the upper-band DOWN READ"*, so the pre-fix prose
+  told it to short as well.
+- **ZSCORE-02**'s last short landed **43 minutes** before CH-002 zeroed its
+  bearish signals. Zero shorts since.
+- **SQZ-01** funds `oi_divergence_bull` **and** `oi_divergence_bear` at 1, and
+  its `funding_extreme_*` pair can never fire (0.05%/hr threshold against a book
+  peaking at 0.0198%). It therefore runs on a symmetric OI pair and trades both
+  directions — exactly what its allocations authorise, whatever its name says.
 
-Three of three agents with a declared direction deviate from it. There is no
-`direction` or `longOnly` field anywhere on the strategy object — the only
-direction primitive on the platform is `conditions[].verdict`
-(`UP | DOWN | NEITHER | null`, paired with `required: true`), and
-**every Fleet strategy ships `conditions: []`**, so
-`get_agent_coin_qualification` reports `requiredConditions: NOT_ENFORCED,
-requiredCount: 0`.
+Both fixed agents stopped shorting the moment their allocations changed. That is
+the causal test and it points at the scorecard, not at the prose.
 
-Gate and direction are fully decoupled. ZSCORE-02's scorecard allocates *only*
-bullish signals (`cvd_bullish`, `cvd_bull_divergence`, `oi_divergence_bull`,
-`oi_surge` = 1; every bear signal = 0) — the aggregate gate opens on bullish
-evidence and the model then picks whichever side it likes. Allocation cannot
-substitute for a verdict condition.
+**There is no platform defect here and nothing to raise upstream.** BattleGrid
+published `bias`, `direction` and `effectiveAllocation` per signal on every
+evaluation, plus `conditionEvaluation.strategyRevision`. The contradiction was
+visible in its own data throughout.
+
+## What actually holds
+
+**A strategy can say one thing in `marketReadText` and fund the opposite in
+`signalRules`, and nothing anywhere compares the two.** That is the real
+`agent-understanding` gap, and it is expensive: VOL-02's six upper-band shorts
+cost **−$3.05** against −$0.03 on its two compliant longs, and ZSCORE-02's 19
+mismatched shorts cost **−$3.81**.
+
+An operator reads the overlay, believes they have configured a direction, and
+the scorecard quietly authorises the other side. It took a hand-pull of complete
+trade populations plus per-evaluation allocation reads to see it.
 
 ## Why it matters
 
-This is the `agent-understanding` premise failing on the one thing an operator
-believes they configured. They write a direction into the strategy, the product
-renders it back to them as the agent's overlay, and the agent does the opposite
-on more than a third of its trades. Nothing in any surface — not the agent card,
-not the strategy view, not the qualification read — compares *declared* direction
-against *traded* direction.
+This is the same silent-failure shape as
+`the-exposure-cap-starves-silently-and-we-say-it-wrong` (#299) — a configuration
+that reads as intentional and behaves otherwise — except here the two halves of
+the contradiction sit in the same object, both already on our reads.
 
-The product does not need to take a position on whether the clause is correct.
-It needs to show that the clause is **not being followed**, which is currently
-invisible and was only found by pulling complete trade populations by hand.
+**SQZ-01 still carries the contradiction live**, which is why this stays p1.
 
-## Evidence
+## Actionable scope
 
-Measured 2026-08-24 on complete realized-trade populations via
-`list_trade_outcomes`, joined to `marketReadText` from `get_strategy`.
+Surface the mismatch. Everything needed is already on reads this product makes:
 
-ZSCORE-02 split by its own a-priori clause (the clause predates every trade, so
-this is not a post-hoc fit):
+1. From `get_strategy`: the funded set — `signalRules[]` where `allocation > 0`.
+2. Each funded signal's `direction` (`LONG`/`SHORT`) and `bias`, available from
+   any `get_signal_log` scorecard row.
+3. Compare against the direction words in `marketReadText` / `overlayText`.
 
-| subset | n | net | per trade | t |
-|---|---|---|---|---|
-| ALL | 50 | +5.02 | +0.1003 | +1.18 (n.s.) |
-| LONG (compliant) | 31 | +8.83 | +0.2849 | **+2.38** |
-| SHORT (violation) | 19 | -3.81 | -0.2007 | **-3.01** |
+Render: *"This strategy's market read names LONG only, but funds 3 signals whose
+direction is SHORT: bollinger_upper_touch, bollinger_cci_overbought,
+volume_obv_bear_divergence."* No platform change required, no NLP beyond
+matching a small set of direction phrases, and no position taken on which half
+is right.
 
-Both halves individually significant with opposite signs; the pooled figure is
-insignificant only because they cancel. Every prior "no agent is distinguishable
-from zero" reading on this account was averaging across a boundary the system
-itself declared.
+## Attribution rule this produced — binding
 
-Mechanism location: `compile_strategy_plan` request schema,
-`conditions[].verdict` enum + `conditions[].required` boolean.
-`get_agent_coin_qualification` evaluates them and returns **separate `long` and
-`short` verdicts**, so a verdict-tagged required condition gates per direction.
+**Never diff a current strategy against a historical fill.** `get_strategy`
+returns only the current revision. To attribute a trade to config, read that
+trade's own `get_signal_log`: `conditionEvaluation.strategyRevision` names the
+revision and `scorecard.allEvaluatedSignals[].effectiveAllocation` gives the
+funded set as it was at evaluation time. Cross-check config-change timestamps
+against `openedAt` before claiming any agent deviated from anything. Same class
+as the `positionSizePct` denormalisation — see
+`the-entry-decision-record-rewrites-its-own-sizing`.
 
-## Notes
+## What survives from the original filing
 
-**Do NOT resolve this by enforcing the declared clause.** SQZ-01 is the
-counter-example: it is designed to short, took 70% long against its own design,
-and its per-design shorts lost at t=-3.30 while its off-design longs made +2.06.
-Enforcement would have helped two agents and hurt the third.
+The statistical splits are arithmetic on fills and are untouched. ZSCORE-02
+LONG n=31 +0.2849/trade **t=+2.38**, SHORT n=19 −0.2007/trade **t=−3.01**,
+pooling to an insignificant t=+1.18 — two real populations cancelling. The
+lesson stands: do not pool across a pre-specified partition.
 
-Fleet-wide in the measured window, LONG made +12.05 over 51 trades and SHORT lost
--8.28 over 33 — **including on the short-by-design agent**. The common factor is
-direction-and-regime, not compliance.
+So does the regime correction: joined 81 trades across 8 coins to the 4h regime
+and the 2×2 is degenerate (LONG-in-bull n=40, SHORT-in-bull n=27, **both bear
+cells n=0**). Never cite that test as validation of the regime indicator. See
+`the-agent-choosing-direction-never-sees-the-regime`.
 
-A regime-gated version was tested and **could not be validated**: joined 81
-trades across 8 coins to the platform 4h regime and the 2x2 came back degenerate
-(LONG-in-bull n=40, SHORT-in-bull n=27, both bear cells **n=0**) because the
-fleet took no trade of any direction during any bear bar. Faster timeframes do
-not rescue it — HYPE at 1h has 3 bear bars in 110, all before the first trade.
-See `the-agent-choosing-direction-never-sees-the-regime`.
-
-So the actionable scope here is **surfacing the divergence**, not enforcing a
-direction. Enforcement needs a period containing bear regime AND trades in it,
-which does not exist in the current ~7 days of history.
+**Retired:** "three of three agents deviate, unpoliced"; "compliance would have
+paid ~1.8x"; and the framing that `conditions: []` explains these trades.
+`conditions[].verdict` remains the only hard direction primitive and remains
+unused on this account — it is just not why those trades happened, so it is no
+longer proposed as the fix here.
 
 Related: `the-agent-choosing-direction-never-sees-the-regime`,
 `the-exposure-cap-starves-silently-and-we-say-it-wrong` (#299).
