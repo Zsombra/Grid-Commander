@@ -1,6 +1,104 @@
 # Journal
 
+## 2026-08-24 (audit) — the agents obeyed their scorecards, and yesterday's finding was backwards
+
+**Did**: **zero live writes.** Answered `CH-011`, audited every deployed
+strategy against what it claims to do, **retracted #349**, corrected **#351**,
+filed **#352** and **#353**, and updated both artifacts. VOL-02 was verified at
+rev 5 / `10·20·30` before anything else was read — the experiment is intact.
+
+**`CH-011` is answered: yes.** VOL-02 traded PUMP at 02:03Z today,
+`positionSizePreset: "SMALL"`, `status: EXECUTED` — the criterion verbatim.
+Same agent, same coin, same leverage, same tier: seven fills at **$22.50–$22.59**
+at `1·2·3`, one at **$114.11** at `10·20·30`. A **5.07×** step. MATH-C4's
+failure text published the formula — *"risk budget $1.00 at a 2.12% stop cannot
+buy a legal order"* — so `notional = (preset% × headroom) ÷ stopDistance%`, which
+reconstructs VOL-02 to the cent: 10% × $45 = $4.50 ÷ 3.9395% = $114.2 against
+$114.11 observed. #299's mechanism, confirmed.
+
+**And it arrived with its own blocker, so nothing was propagated.** That one
+SMALL trade lost **−$1.942** against `maxDailyLossUsd: 1.25`. VOL-02 halted on
+its first trade at the new size and its cumulative drawdown reads **4.99 of
+5.00** — one cent. Propagation is no longer blocked on data; it is blocked on the
+loss limit, which is the operator's call.
+
+**The MATH set was held behind the wrong lock.** Their blocker is
+`minAllocationUsd: 50` against a fleet standard of 10 — MATH-C4 missed a legal
+order by **$2.90**. No preset change needed, none of VOL-02's halt risk. The
+predicted waste has begun: MATH-C1/C4/C5 burned **$0.54/24h** on Claude Opus 4.6,
+the only agents not on GLM-5.2, while unable to execute.
+
+**The sizing floor is fleet-wide.** Fixed dollar risk in the numerator means a
+wider stop buys a smaller order, and the base is *live headroom*, so it shrinks
+as positions open. ZSCORE-02 — the best agent on the account — was refused at
+12:11 with a **$0.34** budget (not $0.45; it held two positions) producing a
+$7.61 order against a $10 floor. **TRAJ-03 is 6 execution failures out of 6
+evaluations** and has never reached the exchange. This silently filters the fleet
+to tight-stop setups; every realized trade survived a filter nobody chose.
+
+**I filed a finding yesterday that was wrong, and this is the part worth
+keeping.** #349 claimed three agents defied their stated direction, unpoliced.
+**They obeyed their allocations, which funded the direction they took.** VOL-02's
+losing 08-22 short scored **76%** off `bollinger_upper_touch` (1.000) and
+`bollinger_cci_overbought` (0.519) — both at allocation **1** then, because
+`CH-005` had not yet zeroed them. `CH-005`'s own revert recipe says *"restore the
+upper-band DOWN READ"*: the pre-fix prose told it to short too. ZSCORE-02's last
+short landed **43 minutes before** `CH-002` zeroed its bearish signals and it has
+not shorted since. Both stopped the moment their allocations changed.
+
+**The error was mine and it is a class, not a slip.** I compared each strategy's
+*current* `signalRules` against fills from days earlier — the same mistake as
+`positionSizePct`, made an hour after flagging that one. The platform is
+self-describing and I did not read it: the trade's own `get_signal_log` carries
+`conditionEvaluation.strategyRevision` (**4** on that short, **5** on today's
+long) and `effectiveAllocation` per signal as at evaluation time. Binding rule
+now in #349, #352 and #353: **never diff a current strategy against a historical
+fill.** Consequently **there is nothing to raise upstream** — BattleGrid
+published `bias`, `direction` and `effectiveAllocation` on every evaluation.
+
+**The audit — eight of eleven non-MATH agents are clean**, which is
+`CH-021`–`CH-029` working. Clean: ZSCORE-02, SQZ-03, VOL-01, ABS-01, ABS-02,
+TRAJ-03, SQZ-02, VOL-02. SQZ-02's text is the model for the rest — it documents
+its own dead signals in prose. Three exceptions:
+
+- **SQZ-01** — the one live direction mismatch. Named *Short Fade*, text carries
+  a DOWN READ only, scorecard funds `oi_divergence_bull` **and** `_bear` at 1,
+  and it has traded **19 long / 8 short**. Its funding signals cannot fire.
+- **ABS-03** — got `CH-006` but neither the narration nor the report round. Text
+  demands **RSI7 < 15 / > 85**; signals fire on **RSI14 at 30/70**. Four
+  `htf_rsi_*`/`ltf_rsi_*` at allocation 1 with no `includeHigherTimeframe` or
+  `includeMtfConfluence` — the identical 4→0 mismatch `CH-026`–`CH-029` closed
+  elsewhere. Dormant, which is the only reason it costs nothing.
+- **ZSCORE-01** — `funding_extreme_negative` is its headline input and can never
+  fire (0.05%/hr against a book peaking at 0.0198%). Direction-consistent, but
+  the thing it is named for is not what it trades.
+
+**And the repairs are invisible where the operator looks.** `CH-021`–`CH-025`
+rewrote `marketReadText` only; `tagline`/`description` were never touched, and
+`list_strategies` returns **only those two**. The roster still reads
+`%B > 1.05 / < -0.05` for VOL-01 and `RSI14 < 25 / > 75` for ABS-01. Nothing
+mis-trades — the model reads `marketReadText` — but five roster rows are wrong.
+Filed with ABS-03 as **#353**: fleet repairs are cohort-scoped *and*
+field-partial, and nothing records what was skipped.
+
+**State**: balance **$46.74**; 3 open positions, all long, **+$0.45** unrealized;
+realized **−$3.79** over 180 trades, **−$4.37** of it since the 08-23 freeze
+(44% of that is VOL-02's one oversized trade). Radar 20/20, 15 agents on duty,
+1 blocked slot (PUMP). Inference **$3.33/24h**. `validate --all` 0 errors.
+
+**Next**: three decisions are the operator's and all three are held — the MATH
+`minAllocationUsd` fix, preset propagation coupled to `maxDailyLossUsd` (#351),
+and radar slot rebalancing. Then #353's two concrete repairs.
+
+
 ## 2026-08-24 (analysis) — direction is unenforced, and the test that would explain it is degenerate
+
+> **SUPERSEDED on the direction finding — see the 2026-08-24 (audit) entry
+> above.** The claim below that "it binds nothing" and that three agents deviate
+> from a stated direction is **false**. Each was obeying an allocation set that
+> funded the direction it took; the reading compared *current* `signalRules`
+> against *historical* fills. Everything else in this entry stands, including the
+> statistical splits and the degenerate-2×2 regime correction.
 
 **Did**: one live write, two findings filed (**#349**, **#350**), an addendum to
 **#299**, and three of my own conclusions retracted inside the same session.
